@@ -241,10 +241,16 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
     last=cur; if(k!=null) setSpeed(k<2?0:k);
     navPos(cur.lon,cur.lat,p.coords.heading,k||0);
     getWeather(cur.lat,cur.lon);}
+  // Pas de démo automatique : on attend le vrai GPS (la démo se lance seulement en disant « démo »)
+  function onGpsErr(e){
+    if(e&&e.code===1){gps('', 'GPS refusé');btxt.textContent='Autorise la localisation : icône cadenas à côté de l’adresse → Autorisations → Position.';}
+    else if(!gpsOk) gps('','Recherche GPS…');
+  }
   function startDemo(why){demo=true;gps('demo','Démo · '+why);if(!lastWeather)showWeather({temp:17,code:1,wind:12,ex:true});}
-  function stopDemo(){demo=false;setSpeed(0);gps(gpsOk?'ok':'','GPS…');}
-  try{ if('geolocation' in navigator){navigator.geolocation.watchPosition(onPos,()=>{if(!gpsOk)startDemo('GPS bloqué')},{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
-      setTimeout(()=>{if(!gpsOk&&!demo)startDemo('pas de GPS')},6000);} else startDemo('pas de GPS'); }catch(e){startDemo('GPS bloqué');}
+  function stopDemo(){demo=false;setSpeed(0);gps(gpsOk?'ok':'',gpsOk?'GPS':'Recherche GPS…');}
+  gps('','Recherche GPS…');
+  try{ if('geolocation' in navigator) navigator.geolocation.watchPosition(onPos,onGpsErr,{enableHighAccuracy:true,maximumAge:1000,timeout:30000});
+    else gps('','Pas de GPS'); }catch(e){gps('','GPS bloqué');}
   setInterval(()=>{if(!demo)return;demoT+=.05;setSpeed(55+35*Math.sin(demoT)+12*Math.sin(demoT*2.7));},200);
 
   // ---------- Plein écran + écran allumé ----------
