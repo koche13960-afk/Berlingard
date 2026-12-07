@@ -235,12 +235,22 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
   let demo=false,demoT=0,gpsOk=false,last=null;
   const gps=(c,t)=>{$('gpsDot').className='dot '+c;$('gpsTxt').textContent=t};
   const dist=(a,b)=>{const dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon),h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
-  function onPos(p){ if(demo) return; gpsOk=true; gps('ok','GPS ±'+Math.round(p.coords.accuracy)+' m');
-    const cur={lat:p.coords.latitude,lon:p.coords.longitude,t:p.timestamp}; let k=null;
-    if(p.coords.speed!=null&&!isNaN(p.coords.speed)) k=p.coords.speed*3.6; else if(last){const s=(cur.t-last.t)/1000;if(s>.5)k=dist(last,cur)/s*3.6;}
-    last=cur; if(k!=null) setSpeed(k<2?0:k);
-    navPos(cur.lon,cur.lat,p.coords.heading,k||0);
+  // Vitesse : celle du GPS si le téléphone la donne, sinon calculée sur les dernières positions
+  const hist=[]; let lastFix=0;
+  function onPos(p){ if(demo) return; gpsOk=true; lastFix=Date.now();
+    const c=p.coords, cur={lat:c.latitude,lon:c.longitude,t:p.timestamp||Date.now(),acc:c.accuracy||99};
+    if(cur.acc<=50){hist.push(cur);while(hist.length>2&&cur.t-hist[0].t>6000)hist.shift();}
+    let calc=null;
+    if(hist.length>=2){const o=hist[0],dt=(cur.t-o.t)/1000;if(dt>=1.5)calc=dist(o,cur)/dt*3.6;}
+    const raw=(c.speed!=null&&!isNaN(c.speed))?c.speed*3.6:null;
+    let k=raw;
+    if(k==null||(k<1&&calc!=null&&calc>8)) k=calc;
+    if(k!=null) setSpeed(k<3?0:k);
+    gps('ok','GPS ±'+Math.round(cur.acc)+' m'+(raw!=null?'':' · calc'));
+    navPos(cur.lon,cur.lat,c.heading,k||0);
     getWeather(cur.lat,cur.lon);}
+  // Plus de nouvelle position depuis 8 s : on considère qu'on est arrêté
+  setInterval(()=>{if(!demo&&gpsOk&&Date.now()-lastFix>8000)setSpeed(0)},2000);
   // Pas de démo automatique : on attend le vrai GPS (la démo se lance seulement en disant « démo »)
   function onGpsErr(e){
     if(e&&e.code===1){gps('', 'GPS refusé');btxt.textContent='Autorise la localisation : icône cadenas à côté de l’adresse → Autorisations → Position.';}

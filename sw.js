@@ -1,6 +1,6 @@
 // Berlingard : fonctionne hors connexion.
 // L'appli et ses bibliothèques sont gardées en mémoire ; les morceaux de carte déjà vus aussi.
-const APP = 'berlingard-app-v2';
+const APP = 'berlingard-app-v3';
 const TILES = 'berlingard-tuiles-v1';
 const MAX_TILES = 3000;
 const SHELL = [
