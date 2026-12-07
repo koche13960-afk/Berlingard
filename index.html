@@ -108,7 +108,8 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 .ncard .row{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:6px}
 .nside{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:5;display:flex;flex-direction:column;gap:8px}
 .nside button{width:52px;padding:0!important}
-.me{width:26px;height:26px;border-radius:50%;background:#ff3d9a;border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,61,154,.35),0 0 24px #ff3d9a}
+.me{width:54px;height:54px;display:grid;place-items:center}
+.me svg{width:54px;height:54px;overflow:visible;filter:drop-shadow(0 0 8px #ff3d9a) drop-shadow(0 3px 3px rgba(0,0,0,.5))}
 .dest{width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#38e1ff;border:3px solid #fff;box-shadow:0 0 18px #38e1ff}
 #nmsg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;color:#ffb3d9;font-weight:700}
 .maplibregl-ctrl-attrib{background:rgba(40,12,58,.7)!important;color:#d99cc4}
@@ -333,23 +334,37 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
   }
 
   // Position (alimentée par le GPS de Berlingard)
+  // Flèche de navigation, couchée sur la route et tournée dans le sens de la marche
+  let myHeading=0, prevMe=null;
+  const ARROW='<svg viewBox="0 0 54 54"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7cc0"/><stop offset="1" stop-color="#d01f74"/></linearGradient></defs>'+
+    '<circle cx="27" cy="27" r="25" fill="rgba(255,61,154,.18)" stroke="rgba(255,255,255,.35)"/>'+
+    '<path d="M27 6 L43 44 L27 35 L11 44 Z" fill="url(#ag)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>'+
+    '<path d="M27 6 L27 35 L11 44 Z" fill="rgba(0,0,0,.18)"/></svg>';
   function placeMe(){
     if(!map)return;
-    if(!meMarker){const el=document.createElement('div');el.className='me';meMarker=new maplibregl.Marker({element:el}).setLngLat(me).addTo(map)}
+    if(!meMarker){const el=document.createElement('div');el.className='me';el.innerHTML=ARROW;
+      meMarker=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat(me).addTo(map)}
     else meMarker.setLngLat(me);
+    meMarker.setRotation(myHeading);
   }
+  function bearingOf(a,b){const r=Math.PI/180,y=Math.sin((b[0]-a[0])*r)*Math.cos(b[1]*r),
+    x=Math.cos(a[1]*r)*Math.sin(b[1]*r)-Math.sin(a[1]*r)*Math.cos(b[1]*r)*Math.cos((b[0]-a[0])*r);return (Math.atan2(y,x)/r+360)%360}
   function navPos(lon,lat,heading,kmh){
     me=[lon,lat];mspeed=kmh/3.6;
+    // Direction : celle du GPS, sinon calculée entre deux positions (seulement en mouvement)
+    if(heading!=null&&!isNaN(heading)&&mspeed>1.5) myHeading=heading;
+    else if(prevMe&&mspeed>1.5&&hav(prevMe,me)>8) myHeading=bearingOf(prevMe,me);
+    if(!prevMe||hav(prevMe,me)>8) prevMe=me;
     if(!mapReady)return;
     placeMe();
     if(follow&&!$('nav').hidden){
-      const o={center:me,duration:900};
-      if(heading!=null&&!isNaN(heading)&&mspeed>1.5) o.bearing=heading;
-      map.easeTo(o);
+      // Comme un vrai GPS : la route défile vers le haut, la flèche reste dans le bas de l'écran
+      const h=map.getContainer().clientHeight;
+      map.easeTo({center:me,bearing:mspeed>1.5?myHeading:map.getBearing(),offset:[0,h*.22],duration:900});
     }
     if(dest) guide();
   }
-  $('bme').onclick=()=>{follow=true;if(me&&map)map.easeTo({center:me,zoom:17,pitch:is3d?62:0})};
+  $('bme').onclick=()=>{follow=true;if(me&&map)map.easeTo({center:me,zoom:17.5,bearing:myHeading,pitch:is3d?62:0,offset:[0,map.getContainer().clientHeight*.22]})};
   $('b3d').onclick=()=>{is3d=!is3d;$('b3d').textContent=is3d?'3D':'2D';if(map)map.easeTo({pitch:is3d?62:0})};
 
   // Recherche d'adresse
